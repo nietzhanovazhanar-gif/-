@@ -1,0 +1,830 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мектеп Сабақ Кестесі Платформасы</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://unpkg.com/vue@3/dist/vue.global.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <style>
+        @media print {
+            body { background: white !important; }
+            header, .no-print { display: none !important; }
+            .export-section { box-shadow: none !important; border: none !important; }
+        }
+    </style>
+</head>
+<body class="bg-slate-100 min-h-screen text-slate-800 pb-20 md:pb-12">
+    <div id="app" class="max-w-[96%] mx-auto px-2 md:px-4 py-4 md:py-8">
+
+        <!-- ЛОГИН ЖӘНЕ ПАРОЛЬ АРҚЫЛЫ КІРУ ФОРМАСЫ -->
+        <div v-if="!isLoggedIn" class="min-h-[85vh] flex items-center justify-center">
+            <div class="bg-white rounded-3xl shadow-xl border border-slate-200 p-6 md:p-10 w-full max-w-md">
+                <div class="text-center mb-6">
+                    <div class="bg-indigo-50 text-indigo-600 w-16 h-16 md:w-20 md:h-20 rounded-2xl flex items-center justify-center mx-auto mb-4 text-2xl md:text-3xl shadow-inner">
+                        <i class="fa-solid fa-right-to-bracket"></i>
+                    </div>
+                    <h1 class="text-xl md:text-2xl font-extrabold text-slate-950 tracking-tight">Жүйеге кіру</h1>
+                    <p class="text-xs text-slate-500 mt-1">Логин мен пароліңізді енгізіңіз</p>
+                </div>
+
+                <form @submit.prevent="handleLogin" class="space-y-4">
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Логин</label>
+                        <input type="text" v-model="loginForm.username" placeholder="Логініңізді енгізіңіз" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Пароль</label>
+                        <input type="password" v-model="loginForm.password" placeholder="Пароліңізді енгізіңіз" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                    </div>
+                    <div v-if="loginError" class="text-red-500 text-xs font-semibold bg-red-50 p-2.5 rounded-xl border border-red-100 text-center">
+                        {{ loginError }}
+                    </div>
+                    <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-3 px-6 rounded-xl text-sm transition shadow-md flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-arrow-right-to-bracket"></i> Кіру
+                    </button>
+                    <div class="text-[11px] text-slate-400 text-center mt-2">
+                        Әдепкі логин: <strong>admin</strong> | Пароль: <strong>123</strong>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <!-- МОБИЛЬДІ ПЛАТФОРМА (КІРГЕННЕН КЕЙІН) -->
+        <div v-else class="space-y-6 md:space-y-8">
+            <!-- Тақырып (Header) -->
+            <header class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 md:p-8 flex flex-col lg:flex-row justify-between items-center gap-4 no-print">
+                <div class="flex items-center gap-3 w-full lg:w-auto justify-between lg:justify-start">
+                    <div class="flex items-center gap-3">
+                        <div class="bg-indigo-600 text-white w-12 h-12 md:w-14 md:h-14 rounded-2xl flex items-center justify-center text-xl md:text-2xl shadow-md">
+                            <i class="fa-solid fa-school"></i>
+                        </div>
+                        <div>
+                            <h1 class="text-xl md:text-3xl font-black text-slate-900 tracking-tight">Сабақ Кестесі</h1>
+                            <div class="flex items-center gap-2 mt-0.5">
+                                <span class="text-xs text-slate-500">Қош келдіңіз,</span>
+                                <input type="text" v-model="currentUser" @change="updateUserName" class="text-xs font-bold text-indigo-600 bg-transparent border-b border-dashed border-indigo-300 focus:outline-none focus:border-indigo-600 px-1" title="Атыңызды өзгерту үшін басыңыз">
+                            </div>
+                        </div>
+                    </div>
+                    <button @click="handleLogout" class="lg:hidden bg-red-50 text-red-600 px-3 py-2 rounded-xl text-xs font-bold border border-red-200 flex items-center gap-1.5">
+                        <i class="fa-solid fa-right-from-bracket"></i>
+                    </button>
+                </div>
+                
+                <!-- Десктоп Батырмалар панелі -->
+                <div class="hidden lg:flex flex-wrap items-center gap-3">
+                    <button @click="activeTab = 'matrix'" :class="activeTab === 'matrix' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'" class="px-4 py-2.5 rounded-xl text-sm font-bold transition shadow-sm">
+                        <i class="fa-solid fa-table-cells"></i> Жалпы кесте
+                    </button>
+                    <button @click="activeTab = 'classes'" :class="activeTab === 'classes' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'" class="px-4 py-2.5 rounded-xl text-sm font-bold transition shadow-sm">
+                        <i class="fa-solid fa-list-check"></i> Сыныптар
+                    </button>
+                    <button @click="activeTab = 'teachers'" :class="activeTab === 'teachers' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'" class="px-4 py-2.5 rounded-xl text-sm font-bold transition shadow-sm">
+                        <i class="fa-solid fa-chalkboard-user"></i> Жүктеме
+                    </button>
+                    <button @click="activeTab = 'bells'" :class="activeTab === 'bells' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'" class="px-4 py-2.5 rounded-xl text-sm font-bold transition shadow-sm">
+                        <i class="fa-solid fa-bell"></i> Қоңыраулар
+                    </button>
+                    <button @click="showSettingsModal = true" class="bg-slate-100 hover:bg-slate-200 text-slate-700 px-4 py-2.5 rounded-xl text-sm font-bold transition flex items-center gap-2 border border-slate-200" title="Баптаулар">
+                        <i class="fa-solid fa-gear text-indigo-600"></i> Логин / Пароль
+                    </button>
+
+                    <button @click="handleLogout" class="bg-red-50 hover:bg-red-100 text-red-600 px-4 py-2.5 rounded-xl text-sm font-bold transition border border-red-200 flex items-center gap-2" title="Шығу">
+                        <i class="fa-solid fa-right-from-bracket"></i> Шығу
+                    </button>
+                </div>
+            </header>
+
+            <!-- ЛОГИН ЖӘНЕ ПАРОЛЬДІ ӨЗГЕРТУ МОДАЛДЫ ТЕРЕЗЕСІ -->
+            <div v-if="showSettingsModal" class="fixed inset-0 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center z-50 p-4 no-print">
+                <div class="bg-white rounded-3xl shadow-xl border border-slate-200 p-6 md:p-8 w-full max-w-md">
+                    <div class="flex justify-between items-center mb-4">
+                        <h3 class="text-lg font-bold text-slate-900 flex items-center gap-2">
+                            <i class="fa-solid fa-key text-indigo-600"></i> Логин мен парольді өзгерту
+                        </h3>
+                        <button @click="showSettingsModal = false" class="text-slate-400 hover:text-slate-600 p-2"><i class="fa-solid fa-xmark text-lg"></i></button>
+                    </div>
+                    <form @submit.prevent="updateCredentials" class="space-y-4">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Жаңа логин</label>
+                            <input type="text" v-model="settingsForm.newUsername" placeholder="Жаңа логинді енгізіңіз" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 mb-1">Жаңа пароль</label>
+                            <input type="password" v-model="settingsForm.newPassword" placeholder="Жаңа парольді енгізіңіз" class="w-full px-4 py-2.5 rounded-xl bg-slate-50 border border-slate-200 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                        </div>
+                        <div v-if="settingsSuccess" class="text-emerald-600 text-xs font-semibold bg-emerald-50 p-2.5 rounded-xl border border-emerald-100">
+                            {{ settingsSuccess }}
+                        </div>
+                        <div class="flex gap-2 pt-2">
+                            <button type="button" @click="showSettingsModal = false" class="w-1/2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold py-2.5 px-4 rounded-xl text-xs transition">Болдырмау</button>
+                            <button type="submit" class="w-1/2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2.5 px-4 rounded-xl text-xs transition shadow-md">Сақтау</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+
+            <!-- АУЫСЫМДАРДЫ БАСҚАРУ ПАНЕЛІ -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-3 md:p-4 flex flex-col sm:flex-row items-center justify-between gap-3 no-print">
+                <div class="flex items-center gap-2 w-full sm:w-auto overflow-x-auto pb-1 sm:pb-0">
+                    <span class="text-xs font-bold uppercase text-slate-500 whitespace-nowrap"><i class="fa-solid fa-clock-rotate-left"></i> Ауысым:</span>
+                    <button @click="currentShift = '1'" :class="currentShift === '1' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'" class="px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap">
+                        І Ауысым (07:30)
+                    </button>
+                    <button @click="currentShift = '2'" :class="currentShift === '2' ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-700'" class="px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap">
+                        ІІ Ауысым (13:20)
+                    </button>
+                </div>
+                <div class="text-[11px] text-slate-400 text-center sm:text-right hidden md:block">
+                    * Ресми қоңыраулар кестесіне сәйкес.
+                </div>
+            </div>
+
+            <!-- ТАБ 1: ЖАЛПЫ САБАҚ КЕСТЕСІ -->
+            <div v-if="activeTab === 'matrix'" class="space-y-6">
+                <div id="exportMatrixArea" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 md:p-6 space-y-4 export-section">
+                    <div class="flex flex-col sm:flex-row justify-between items-center gap-3 no-print">
+                        <div>
+                            <h2 class="text-lg md:text-xl font-bold text-slate-900">Мектептің жалпы кестесі</h2>
+                            <p class="text-xs text-slate-500">Барлық сыныптардың сағаттарын автоматты басқару</p>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <select v-model="matrixGradeFilter" class="rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold focus:ring-2 focus:ring-indigo-500 focus:outline-none shadow-sm">
+                                <option value="all">Барлық сыныптар (5-11)</option>
+                                <option v-for="g in gradesList" :value="g">{{ g }}-ші сыныптар</option>
+                            </select>
+                            <div class="flex gap-1">
+                                <button @click="exportSectionAsImage('exportMatrixArea', 'jalpy_keste')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition shadow flex items-center gap-1" title="Сурет ретінде жүктеу">
+                                    <i class="fa-solid fa-image"></i> Сурет
+                                </button>
+                                <button @click="exportMatrixAsExcel" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition shadow flex items-center gap-1" title="Excel ретінде жүктеу">
+                                    <i class="fa-solid fa-file-excel"></i> Excel
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="w-full border-collapse text-center">
+                            <thead>
+                                <tr class="bg-slate-900 text-white text-[11px] md:text-xs uppercase tracking-wider">
+                                    <th class="py-3 px-2 border border-slate-800 w-20">Күн</th>
+                                    <th class="py-3 px-2 border border-slate-800 w-12">№</th>
+                                    <th class="py-3 px-2 border border-slate-800 w-24">Уақыты</th>
+                                    <th v-for="cls in filteredMatrixClasses" :key="cls" class="py-3 px-3 border border-slate-800 font-bold text-xs md:text-sm">
+                                        {{ cls }}
+                                    </th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template v-for="day in days" :key="day.id">
+                                    <template v-for="n in 7" :key="n">
+                                        <tr class="hover:bg-slate-50 transition">
+                                            <td v-if="n === 1" :rowspan="7" class="py-2 px-1 border border-slate-200 font-bold bg-slate-50 text-slate-700 align-middle text-xs">
+                                                <div class="font-bold tracking-wide text-indigo-900">{{ day.name }}</div>
+                                            </td>
+                                            <td class="py-2.5 px-1 border border-slate-200 font-bold text-slate-600 text-xs">{{ n }}</td>
+                                            <td class="py-2.5 px-1 border border-slate-200 text-[10px] md:text-xs text-slate-500 font-semibold whitespace-nowrap">{{ getTimeSlot(n) }}</td>
+                                            
+                                            <td v-for="cls in filteredMatrixClasses" :key="cls" 
+                                                class="py-2 px-1.5 border border-slate-200 text-xs">
+                                                <div class="flex items-center gap-1 bg-slate-50 hover:bg-white border border-slate-200 rounded-lg px-2 py-1 shadow-2xs transition">
+                                                    <select v-model="matrixGridData[cls + '_' + day.id + '_' + n]" @change="updateMatrixCell(cls, day.id, n)" class="w-full bg-transparent text-[11px] font-semibold text-slate-800 focus:outline-none cursor-pointer">
+                                                        <option value="">Бос</option>
+                                                        <option v-for="subj in availableSubjects" :value="subj">{{ subj }}</option>
+                                                    </select>
+                                                    <button v-if="matrixGridData[cls + '_' + day.id + '_' + n]" @click="clearMatrixCell(cls, day.id, n)" class="text-red-400 hover:text-red-600 no-print text-[10px]" title="Тазарту">
+                                                        <i class="fa-solid fa-xmark"></i>
+                                                    </button>
+                                                </div>
+                                            </td>
+                                        </tr>
+                                    </template>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ТАБ 2: СЫНЫПТАР БОЙЫНША БАСҚАРУ -->
+            <div v-else-if="activeTab === 'classes'" class="space-y-6">
+                <div v-if="!selectedLetter" class="space-y-4">
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 md:p-6 flex justify-between items-center">
+                        <div>
+                            <h2 class="text-lg md:text-xl font-bold text-slate-800">Сыныпты таңдаңыз</h2>
+                            <p class="text-xs text-slate-500 mt-0.5">Кестені басқару үшін сыныпты басыңыз</p>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                        <div v-for="grade in gradesList" :key="grade" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4">
+                            <h3 class="text-xs md:text-sm font-extrabold text-indigo-900 mb-3 flex items-center gap-2 border-b border-slate-100 pb-2">
+                                <i class="fa-solid fa-layer-group text-indigo-600"></i> {{ grade }}-ші сыныптар
+                            </h3>
+                            <div class="grid grid-cols-4 gap-2">
+                                <button v-for="letter in lettersList" :key="letter"
+                                    @click="selectedLetter = grade + ' ' + letter"
+                                    class="bg-slate-50 hover:bg-indigo-600 hover:text-white text-slate-800 border border-slate-200 rounded-xl py-2.5 text-center shadow-2xs transition-all font-bold text-xs">
+                                    {{ grade }}"{{ letter }}"
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div v-else class="space-y-6">
+                    <div class="bg-indigo-600 text-white rounded-2xl p-4 md:p-6 shadow-md flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                        <div>
+                            <span class="text-[10px] uppercase tracking-wider bg-indigo-500 px-2.5 py-0.5 rounded-full font-semibold">Таңдалған сынып</span>
+                            <h2 class="text-2xl md:text-3xl font-black mt-1">{{ selectedLetter }} кестесі</h2>
+                        </div>
+                        <div class="flex items-center gap-2">
+                            <button @click="exportSectionAsImage('exportClassArea', selectedLetter + '_kestesi')" class="bg-white/20 hover:bg-white/30 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1">
+                                <i class="fa-solid fa-image"></i> Сурет
+                            </button>
+                            <button @click="exportClassAsExcel" class="bg-emerald-500 hover:bg-emerald-600 text-white px-3 py-1.5 rounded-xl text-xs font-bold transition flex items-center gap-1">
+                                <i class="fa-solid fa-file-excel"></i> Excel
+                            </button>
+                            <button @click="selectedLetter = null" class="bg-white/10 hover:bg-white/20 text-white px-3 py-1.5 rounded-xl text-xs font-semibold transition flex items-center gap-1 no-print">
+                                <i class="fa-solid fa-arrow-left"></i> Қайту
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Сабақ қосу формасы -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 md:p-6 no-print">
+                        <h3 class="text-sm md:text-base font-bold text-slate-800 mb-3 flex items-center gap-2">
+                            <i class="fa-solid fa-plus-circle text-indigo-600"></i> Сабақ қосу немесе автоматты таңдау
+                        </h3>
+                        <form @submit.prevent="addLesson" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                            <div>
+                                <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">Апта күні</label>
+                                <select v-model="form.day" class="w-full rounded-xl border border-slate-300 p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                                    <option v-for="day in days" :key="day.id" :value="day.id">{{ day.name }}</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">Сабақ реті</label>
+                                <select v-model="form.number" class="w-full rounded-xl border border-slate-300 p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                                    <option v-for="n in 7" :key="n" :value="n">{{ n }}-ші сабақ</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">Пән</label>
+                                <select v-model="form.title" class="w-full rounded-xl border border-slate-300 p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                                    <option value="" disabled>Таңдаңыз</option>
+                                    <option v-for="subj in availableSubjects" :key="subj" :value="subj">{{ subj }}</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">Кабинет</label>
+                                <select v-model="form.room" class="w-full rounded-xl border border-slate-300 p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                                    <option value="" disabled>Каб.</option>
+                                    <option v-for="room in availableRooms" :key="room" :value="room">{{ room }}</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label class="block text-[11px] font-semibold uppercase text-slate-500 mb-1">Мұғалім</label>
+                                <select v-model="form.teacher" class="w-full rounded-xl border border-slate-300 p-2 text-xs focus:ring-2 focus:ring-indigo-500 focus:outline-none" required>
+                                    <option value="" disabled>Мұғалім</option>
+                                    <option v-for="t in availableTeachers" :key="t" :value="t">{{ t }}</option>
+                                </select>
+                            </div>
+                            <div class="sm:col-span-2 lg:col-span-5 flex flex-col sm:flex-row items-center justify-between gap-2 pt-1">
+                                <div v-if="conflictWarning" class="text-amber-700 bg-amber-50 border border-amber-200 px-3 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1.5 w-full sm:w-auto">
+                                    <i class="fa-solid fa-triangle-exclamation"></i> {{ conflictWarning }}
+                                </div>
+                                <div v-else></div>
+                                <div class="flex gap-2 w-full sm:w-auto">
+                                    <button type="submit" class="flex-1 sm:flex-none bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-2 px-6 rounded-xl text-xs transition shadow-md flex items-center justify-center gap-1.5">
+                                        <i class="fa-solid fa-check"></i> Қосу / Өзгерту
+                                    </button>
+                                </div>
+                            </div>
+                        </form>
+                    </div>
+
+                    <div id="exportClassArea" class="space-y-4 export-section bg-white p-4 rounded-2xl shadow-sm border border-slate-200">
+                        <div class="text-lg font-bold text-slate-800 border-b pb-2 mb-3">
+                            {{ selectedLetter }} сыныбының апталық кестесі
+                        </div>
+                        <div v-for="day in days" :key="day.id" class="rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                            <div class="bg-slate-800 text-white px-4 md:px-6 py-2.5 font-bold text-sm md:text-base flex justify-between items-center">
+                                <span>{{ day.name }}</span>
+                                <span class="text-[11px] bg-slate-700 px-2.5 py-0.5 rounded-full text-slate-200">
+                                    {{ getLessonsByDay(day.id).length }} сабақ
+                                </span>
+                            </div>
+                            <div class="p-3 md:p-4 overflow-x-auto">
+                                <table class="w-full text-left border-collapse">
+                                    <thead>
+                                        <tr class="border-b border-slate-100 text-[11px] text-slate-400 uppercase">
+                                            <th class="py-2 px-2 w-12">№</th>
+                                            <th class="py-2 px-2 w-28">Уақыты</th>
+                                            <th class="py-2 px-2">Сабақ мәліметі</th>
+                                            <th class="py-2 px-2">Параллель</th>
+                                            <th class="py-2 px-2 text-right w-16 no-print">Әрекет</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <tr v-for="n in 7" :key="n" class="border-b border-slate-50 hover:bg-slate-50/50 transition">
+                                            <td class="py-2.5 px-2 font-bold text-slate-500 text-xs">{{ n }}</td>
+                                            <td class="py-2.5 px-2 text-xs text-slate-600 font-medium whitespace-nowrap">{{ getTimeSlot(n) }}</td>
+                                            <td class="py-2.5 px-2 text-xs font-semibold text-slate-800">
+                                                <div class="flex items-center gap-2 bg-indigo-50/50 border border-indigo-100 rounded-xl p-2 shadow-2xs">
+                                                    <div v-if="getLesson(day.id, n)" class="w-full flex justify-between items-center">
+                                                        <div>
+                                                            <div class="text-indigo-900 font-bold text-xs">{{ getLesson(day.id, n).title }}</div>
+                                                            <div class="text-[10px] text-slate-500 mt-0.5 flex gap-2">
+                                                                <span>Каб: <strong class="text-indigo-700">{{ getLesson(day.id, n).room }}</strong></span>
+                                                                <span>Мұғ: <strong class="text-slate-700">{{ getLesson(day.id, n).teacher }}</strong></span>
+                                                            </div>
+                                                        </div>
+                                                        <button @click="deleteLesson(getLesson(day.id, n).id)" class="text-red-400 hover:text-red-600 p-1.5 transition no-print" title="Жою">
+                                                            <i class="fa-solid fa-trash-can text-xs"></i>
+                                                        </button>
+                                                    </div>
+                                                    <span v-else class="text-slate-300 italic font-normal w-full select-none text-[11px]">Бос сағат</span>
+                                                </div>
+                                            </td>
+                                            <td class="py-2.5 px-2 text-[11px] text-slate-600">
+                                                <div v-if="getParallelLessons(day.id, n).length > 0" class="flex flex-wrap gap-1">
+                                                    <span v-for="p in getParallelLessons(day.id, n)" :key="p.className" class="bg-amber-50 text-amber-800 border border-amber-200 px-1.5 py-0.5 rounded font-medium text-[10px]">
+                                                        <strong>{{ p.className }}:</strong> {{ p.title }}
+                                                    </span>
+                                                </div>
+                                                <span v-else class="text-slate-300 italic text-[11px]">Жоқ</span>
+                                            </td>
+                                            <td class="py-2.5 px-2 text-right no-print">
+                                                <button v-if="getLesson(day.id, n)" @click="deleteLesson(getLesson(day.id, n).id)" class="text-red-400 hover:text-red-600 p-1 transition">
+                                                    <i class="fa-solid fa-trash-can"></i>
+                                                </button>
+                                            </td>
+                                        </tr>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ТАБ 3: МҰҒАЛІМДЕРДІҢ ЖҮКТЕМЕСІ -->
+            <div v-else-if="activeTab === 'teachers'" class="space-y-6">
+                <div id="exportTeachersArea" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 md:p-6 space-y-4 export-section">
+                    <div class="flex justify-between items-center no-print">
+                        <div>
+                            <h2 class="text-lg md:text-xl font-bold text-slate-900 mb-1">Мұғалімдердің жүктемесі</h2>
+                            <p class="text-xs text-slate-500">Апталық және айлық сағаттар көлемі</p>
+                        </div>
+                        <div class="flex gap-1">
+                            <button @click="exportSectionAsImage('exportTeachersArea', 'mugalimder_zhuktemesi')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition shadow flex items-center gap-1" title="Сурет ретінде жүктеу">
+                                <i class="fa-solid fa-image"></i> Сурет
+                            </button>
+                            <button @click="exportTeachersAsExcel" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition shadow flex items-center gap-1" title="Excel ретінде жүктеу">
+                                <i class="fa-solid fa-file-excel"></i> Excel
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                        <div v-for="t in teachersWorkload" :key="t.name" class="bg-slate-50 border border-slate-200 rounded-xl p-4 flex justify-between items-center shadow-2xs">
+                            <div>
+                                <h3 class="font-bold text-slate-800 text-xs md:text-sm"><i class="fa-solid fa-user-tie text-indigo-600 mr-1.5"></i> {{ t.name }}</h3>
+                                <p class="text-[10px] text-slate-500 mt-0.5">Пәндері: {{ t.subjects.join(', ') }}</p>
+                            </div>
+                            <div class="text-right">
+                                <div class="bg-indigo-600 text-white font-extrabold text-[11px] px-2.5 py-1 rounded-lg shadow-sm mb-1">
+                                    {{ t.hours }} сағ/апта
+                                </div>
+                                <div class="bg-violet-100 text-violet-800 font-bold text-[10px] px-2 py-0.5 rounded">
+                                    {{ t.hours * 4 }} сағ/ай
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- ТАБ 4: ҚОҢЫРАУЛАР КЕСТЕСІ -->
+            <div v-else-if="activeTab === 'bells'" class="space-y-6">
+                <div id="exportBellsArea" class="bg-white rounded-2xl shadow-sm border border-slate-200 p-4 md:p-6 max-w-xl mx-auto space-y-4 export-section">
+                    <div class="flex justify-between items-center no-print">
+                        <div>
+                            <h2 class="text-lg md:text-xl font-bold text-slate-900 mb-1">Қоңыраулар кестесі</h2>
+                            <p class="text-xs text-slate-500">{{ currentShift === '1' ? 'І Ауысым' : 'ІІ Ауысым' }} уақыттары</p>
+                        </div>
+                        <div class="flex gap-1">
+                            <button @click="exportSectionAsImage('exportBellsArea', 'qonyraular_kestesi')" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition shadow flex items-center gap-1" title="Сурет ретінде жүктеу">
+                                <i class="fa-solid fa-image"></i> Сурет
+                            </button>
+                            <button @click="exportBellsAsExcel" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-2 rounded-xl text-xs font-bold transition shadow flex items-center gap-1" title="Excel ретінде жүктеу">
+                                <i class="fa-solid fa-file-excel"></i> Excel
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="space-y-2">
+                        <div v-for="(time, n) in currentBellSchedule" :key="n" class="bg-slate-50 border border-slate-200 rounded-xl p-3 flex justify-between items-center text-xs">
+                            <span class="font-bold text-indigo-900">{{ n }}-ші сабақ</span>
+                            <span class="bg-white px-3 py-1.5 rounded-lg border border-slate-200 font-semibold text-slate-700"><i class="fa-regular fa-clock text-indigo-600 mr-1.5"></i> {{ time }}</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- МОБИЛЬДІ ТӨМТЕГІ НАВИГАЦИЯ МӘЗІРІ -->
+        <nav v-if="isLoggedIn" class="lg:hidden fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 shadow-lg px-2 py-2 flex justify-around items-center z-50 no-print">
+            <button @click="activeTab = 'matrix'" :class="activeTab === 'matrix' ? 'text-indigo-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center text-[10px] gap-0.5 px-2 py-1 transition">
+                <i class="fa-solid fa-table-cells text-base"></i>
+                <span>Кесте</span>
+            </button>
+            <button @click="activeTab = 'classes'" :class="activeTab === 'classes' ? 'text-indigo-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center text-[10px] gap-0.5 px-2 py-1 transition">
+                <i class="fa-solid fa-list-check text-base"></i>
+                <span>Сыныптар</span>
+            </button>
+            <button @click="activeTab = 'teachers'" :class="activeTab === 'teachers' ? 'text-indigo-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center text-[10px] gap-0.5 px-2 py-1 transition">
+                <i class="fa-solid fa-chalkboard-user text-base"></i>
+                <span>Жүктеме</span>
+            </button>
+            <button @click="activeTab = 'bells'" :class="activeTab === 'bells' ? 'text-indigo-600 font-bold' : 'text-slate-400'" class="flex flex-col items-center text-[10px] gap-0.5 px-2 py-1 transition">
+                <i class="fa-solid fa-bell text-base"></i>
+                <span>Қоңырау</span>
+            </button>
+            <button @click="showSettingsModal = true" class="flex flex-col items-center text-[10px] gap-0.5 px-2 py-1 text-indigo-600 font-bold transition">
+                <i class="fa-solid fa-gear text-base"></i>
+                <span>Баптау</span>
+            </button>
+        </nav>
+    </div>
+
+    <script>
+        const { createApp, ref, reactive, computed, onMounted } = Vue;
+
+        createApp({
+            setup() {
+                const isLoggedIn = ref(false);
+                const currentUser = ref('Әкімші (Admin)');
+                const showSettingsModal = ref(false);
+
+                const settingsForm = reactive({
+                    newUsername: localStorage.getItem('school_custom_user') || 'admin',
+                    newPassword: localStorage.getItem('school_custom_pass') || '123'
+                });
+                const settingsSuccess = ref('');
+
+                const loginForm = reactive({ username: '', password: '' });
+                const loginError = ref('');
+
+                onMounted(() => {
+                    const savedAuth = localStorage.getItem('school_auth_user');
+                    if (savedAuth) {
+                        isLoggedIn.value = true;
+                        currentUser.value = savedAuth;
+                    }
+
+                    const saved = localStorage.getItem('school_master_schedule_v39');
+                    if (saved) {
+                        lessons.value = JSON.parse(saved);
+                        syncMatrixGrid();
+                    }
+                });
+
+                const updateUserName = () => {
+                    localStorage.setItem('school_auth_user', currentUser.value);
+                };
+
+                const updateCredentials = () => {
+                    if (settingsForm.newUsername && settingsForm.newPassword) {
+                        localStorage.setItem('school_custom_user', settingsForm.newUsername);
+                        localStorage.setItem('school_custom_pass', settingsForm.newPassword);
+                        settingsSuccess.value = 'Логин мен пароль сәтті өзгертілді!';
+                        setTimeout(() => {
+                            settingsSuccess.value = '';
+                            showSettingsModal.value = false;
+                        }, 1500);
+                    }
+                };
+
+                const exportSectionAsImage = (elementId, filename) => {
+                    const element = document.getElementById(elementId);
+                    if (!element) return;
+                    html2canvas(element, { scale: 2 }).then(canvas => {
+                        const link = document.createElement('a');
+                        link.download = filename + '.png';
+                        link.href = canvas.toDataURL('image/png');
+                        link.click();
+                    });
+                };
+
+                const exportMatrixAsExcel = () => {
+                    let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+                    csvContent += "Сынып,Күн,Сабақ №,Уақыты,Пән\r\n";
+                    
+                    filteredMatrixClasses.value.forEach(cls => {
+                        days.forEach(day => {
+                            for (let n = 1; n <= 7; n++) {
+                                let title = getMatrixLessonTitle(cls, day.id, n) || 'Бос';
+                                let time = getTimeSlot(n);
+                                csvContent += `"${cls}","${day.name}","${n}","${time}","${title}"\r\n`;
+                            }
+                        });
+                    });
+
+                    const encodedUri = encodeURI(csvContent);
+                    const link = document.createElement("a");
+                    link.setAttribute("href", encodedUri);
+                    link.setAttribute("download", "jalpy_sabak_kestesi.csv");
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                };
+
+                const exportClassAsExcel = () => {
+                    let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+                    csvContent += "Күн,Сабақ №,Уақыты,Пән,Кабинет,Мұғалім\r\n";
+                    
+                    days.forEach(day => {
+                        for (let n = 1; n <= 7; n++) {
+                            let lesson = getLesson(day.id, n);
+                            let title = lesson ? lesson.title : 'Бос';
+                            let room = lesson ? lesson.room : '-';
+                            let teacher = lesson ? lesson.teacher : '-';
+                            let time = getTimeSlot(n);
+                            csvContent += `"${day.name}","${n}","${time}","${title}","${room}","${teacher}"\r\n`;
+                        }
+                    });
+
+                    const encodedUri = encodeURI(csvContent);
+                    const link = document.createElement("a");
+                    link.setAttribute("href", encodedUri);
+                    link.setAttribute("download", selectedLetter.value + "_kestesi.csv");
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                };
+
+                const exportTeachersAsExcel = () => {
+                    let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+                    csvContent += "Мұғалім аты,Жүргізетін пәндері,Апталық сағат,Айлық сағат\r\n";
+                    
+                    teachersWorkload.value.forEach(t => {
+                        csvContent += `"${t.name}","${t.subjects.join(', ')}","${t.hours}","${t.hours * 4}"\r\n`;
+                    });
+
+                    const encodedUri = encodeURI(csvContent);
+                    const link = document.createElement("a");
+                    link.setAttribute("href", encodedUri);
+                    link.setAttribute("download", "mugalimder_zhuktemesi.csv");
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                };
+
+                const exportBellsAsExcel = () => {
+                    let csvContent = "data:text/csv;charset=utf-8,\uFEFF";
+                    csvContent += "Сабақ №,Уақыты\r\n";
+                    
+                    for (let n in currentBellSchedule.value) {
+                        csvContent += `"${n}-ші сабақ","${currentBellSchedule.value[n]}"\r\n`;
+                    }
+
+                    const encodedUri = encodeURI(csvContent);
+                    const link = document.createElement("a");
+                    link.setAttribute("href", encodedUri);
+                    link.setAttribute("download", "qonyraular_kestesi.csv");
+                    document.body.appendChild(link);
+                    link.click();
+                    document.body.removeChild(link);
+                };
+
+                const activeTab = ref('matrix');
+                const currentShift = ref('1');
+
+                const bellSchedules = {
+                    '1': { 
+                        1: '07.30-08.10', 
+                        2: '08.15-08.55', 
+                        3: '09.05-09.45', 
+                        4: '09.50-10.30', 
+                        5: '10.40-11.20', 
+                        6: '11.25-12.05', 
+                        7: '12.10-12.50' 
+                    },
+                    '2': { 
+                        1: '13.20-14.00', 
+                        2: '14.05-14.45', 
+                        3: '14.55-15.35', 
+                        4: '15.40-16.20', 
+                        5: '16.30-17.05', 
+                        6: '17.10-17.55' 
+                    }
+                };
+
+                const currentBellSchedule = computed(() => bellSchedules[currentShift.value]);
+
+                const handleLogin = () => {
+                    const savedUser = localStorage.getItem('school_custom_user') || 'admin';
+                    const savedPass = localStorage.getItem('school_custom_pass') || '123';
+
+                    if (loginForm.username === savedUser && loginForm.password === savedPass) {
+                        isLoggedIn.value = true;
+                        currentUser.value = loginForm.username;
+                        localStorage.setItem('school_auth_user', currentUser.value);
+                    } else {
+                        loginError.value = 'Логин немесе пароль қате!';
+                    }
+                };
+
+                const handleLogout = () => {
+                    isLoggedIn.value = false;
+                    currentUser.value = '';
+                    localStorage.removeItem('school_auth_user');
+                };
+
+                const gradesList = ['5', '6', '7', '8', '9', '10', '11'];
+                const lettersList = ['А', 'Ә', 'Б', 'В', 'Г', 'Д', 'Е', 'Ж', 'З'];
+
+                const matrixGradeFilter = ref('all');
+                const selectedGrade = ref(null);
+                const selectedLetter = ref(null);
+
+                const days = [
+                    { id: '1', name: 'Дүйсенбі' },
+                    { id: '2', name: 'Сейсенбі' },
+                    { id: '3', name: 'Сәрсенбі' },
+                    { id: '4', name: 'Бейсенбі' },
+                    { id: '5', name: 'Жұма' }
+                ];
+
+                const getTimeSlot = (n) => currentBellSchedule.value[n] || '';
+
+                const allClassesList = computed(() => {
+                    let list = [];
+                    gradesList.forEach(g => {
+                        lettersList.forEach(l => {
+                            list.push(`${g} "${l}"`);
+                        });
+                    });
+                    return list;
+                });
+
+                const filteredMatrixClasses = computed(() => {
+                    if (matrixGradeFilter.value === 'all') return allClassesList.value;
+                    return allClassesList.value.filter(c => c.startsWith(matrixGradeFilter.value));
+                });
+
+                const form = reactive({
+                    day: '1',
+                    number: 1,
+                    title: '',
+                    room: '',
+                    teacher: ''
+                });
+
+                const conflictWarning = computed(() => {
+                    if (!form.room) return '';
+                    let clash = lessons.value.find(l => l.day === form.day && l.number === form.number && l.room === form.room && l.className !== selectedLetter.value);
+                    if (clash) {
+                        return `Назар аударыңыз! ${form.room} кабинеті бұл уақытта (${clash.className}) сыныбында бос емес!`;
+                    }
+                    return '';
+                });
+
+                const lessons = ref([
+                    { id: 1, className: '5 "А"', day: '1', number: 1, title: 'Шетел тілі', room: '305', teacher: 'Абдуллаева Б.М.', time: '07.30-08.10' },
+                    { id: 2, className: '5 "А"', day: '1', number: 2, title: 'Математика', room: '305', teacher: 'Сейтова Г.А.', time: '08.15-08.55' },
+                    { id: 3, className: '5 "Ә"', day: '1', number: 1, title: 'Математика', room: '304', teacher: 'Сейтова Г.А.', time: '07.30-08.10' },
+                    { id: 4, className: '6 "А"', day: '1', number: 1, title: 'Қазақстан тарихы', room: '308', teacher: 'Қасымов Н.Д.', time: '07.30-08.10' },
+                    { id: 5, className: '7 "А"', day: '1', number: 1, title: 'Алгебра', room: '215', teacher: 'Сейтова Г.А.', time: '07.30-08.10' }
+                ]);
+
+                const matrixGridData = reactive({});
+
+                const syncMatrixGrid = () => {
+                    for (let key in matrixGridData) delete matrixGridData[key];
+                    lessons.value.forEach(l => {
+                        matrixGridData[l.className + '_' + l.day + '_' + l.number] = l.title;
+                    });
+                };
+
+                onMounted(() => {
+                    syncMatrixGrid();
+                });
+
+                const availableSubjects = [
+                    'Математика', 'Алгебра', 'Геометрия', 'Қазақ тілі', 'Қазақ әдебиеті', 
+                    'Орыс тілі', 'Орыс әдебиеті', 'Шетел тілі', 'Қазақстан тарихы', 
+                    'Дүние жүзі тарихы', 'География', 'Биология', 'Физика', 'Химия', 
+                    'Информатика', 'Дене шынықтыру', 'Музыка', 'Көркем еңбек', 'Жаһандық құзыреттер'
+                ];
+
+                const availableRooms = ['204', '214', '215', '304', '305', '308', '310', '312', 'Спортзал', 'Актолтыр'];
+
+                const availableTeachers = [
+                    'Абдуллаева Б.М.', 'Сейтова Г.А.', 'Қасымов Н.Д.', 'Иванова О.В.', 
+                    'Нұрғалиев Б.К.', 'Оспанова С.Т.', 'Ахметов М.С.', 'Тоқбергенова Ж.М.'
+                ];
+
+                const teachersWorkload = computed(() => {
+                    let map = {};
+                    lessons.value.forEach(l => {
+                        let tName = l.teacher || 'Мұғалім көрсетілмеген';
+                        if (!map[tName]) {
+                            map[tName] = { name: tName, hours: 0, subjects: new Set() };
+                        }
+                        map[tName].hours += 1;
+                        map[tName].subjects.add(l.title);
+                    });
+                    return Object.values(map).map(item => ({
+                        ...item,
+                        subjects: Array.from(item.subjects)
+                    }));
+                });
+
+                const getMatrixLessonTitle = (className, dayId, number) => {
+                    return matrixGridData[className + '_' + dayId + '_' + number] || '';
+                };
+
+                const updateMatrixCell = (className, dayId, number) => {
+                    let title = matrixGridData[className + '_' + dayId + '_' + number];
+                    lessons.value = lessons.value.filter(l => !(l.className === className && l.day === dayId && l.number === number));
+                    if (title) {
+                        lessons.value.push({
+                            id: Date.now() + Math.random(),
+                            className,
+                            day: dayId,
+                            number,
+                            title,
+                            room: '101',
+                            teacher: 'Мұғалім',
+                            time: currentBellSchedule.value[number] || '07.30-08.10'
+                        });
+                    }
+                    saveToStorage();
+                };
+
+                const clearMatrixCell = (className, dayId, number) => {
+                    matrixGridData[className + '_' + dayId + '_' + number] = '';
+                    updateMatrixCell(className, dayId, number);
+                };
+
+                const addLesson = () => {
+                    if (!form.title || !form.room || !form.teacher) return;
+                    lessons.value = lessons.value.filter(l => !(l.className === selectedLetter.value && l.day === form.day && l.number === form.number));
+                    
+                    lessons.value.push({
+                        id: Date.now(),
+                        className: selectedLetter.value,
+                        day: form.day,
+                        number: form.number,
+                        title: form.title,
+                        room: form.room,
+                        teacher: form.teacher,
+                        time: currentBellSchedule.value[form.number] || '07.30-08.10'
+                    });
+
+                    form.title = '';
+                    form.room = '';
+                    form.teacher = '';
+                    syncMatrixGrid();
+                    saveToStorage();
+                };
+
+                const deleteLesson = (id) => {
+                    lessons.value = lessons.value.filter(l => l.id !== id);
+                    syncMatrixGrid();
+                    saveToStorage();
+                };
+
+                const getLessonsByDay = (dayId) => lessons.value.filter(l => l.className === selectedLetter.value && l.day === dayId);
+                const getLesson = (dayId, number) => lessons.value.find(l => l.className === selectedLetter.value && l.day === dayId && l.number === number);
+                const getParallelLessons = (dayId, number) => lessons.value.filter(l => l.day === dayId && l.number === number && l.className !== selectedLetter.value);
+
+                const saveToStorage = () => {
+                    localStorage.setItem('school_master_schedule_v39', JSON.stringify(lessons.value));
+                };
+
+                return {
+                    isLoggedIn, currentUser, loginForm, loginError, handleLogin, handleLogout, updateUserName,
+                    showSettingsModal, settingsForm, settingsSuccess, updateCredentials,
+                    exportSectionAsImage, exportMatrixAsExcel, exportClassAsExcel, exportTeachersAsExcel, exportBellsAsExcel,
+                    activeTab, currentShift, currentBellSchedule,
+                    gradesList, lettersList, matrixGradeFilter, filteredMatrixClasses,
+                    selectedGrade, selectedLetter, days, form, conflictWarning,
+                    availableSubjects, availableRooms, availableTeachers,
+                    getTimeSlot, getMatrixLessonTitle, matrixGridData, updateMatrixCell, clearMatrixCell,
+                    addLesson, deleteLesson, getLessonsByDay, getLesson, getParallelLessons,
+                    teachersWorkload
+                };
+            }
+        }).mount('#app');
+    </script>
+</body>
+</html>
